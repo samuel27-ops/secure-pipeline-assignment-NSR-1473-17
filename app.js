@@ -1,8 +1,9 @@
-const { exec } = require('child_process');
+const dns = require('dns');
 const _ = require('lodash');
 
-function ping(host, callback) {
-  exec('ping -c 1 ' + _.trim(host), callback);
+// Resolve a hostname without passing user input to a shell
+function lookup(host, callback) {
+  dns.lookup(_.trim(host), callback);
 }
 
-module.exports = ping;
+module.exports = lookup;

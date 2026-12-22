@@ -19,6 +19,6 @@
   },
   "homepage": "https://github.com/samuel27-ops/secure-pipeline-assignment-NSR-1473-17#readme",
   "dependencies": {
-    "lodash": "^4.17.15"
+    "lodash": "^4.18.1"
   }
 }
