@@ -1,0 +1,13 @@
+# Security gate policy. The workflow reads this file, so change rules here.
+hard_gate:
+  description: Fail the pipeline and block the merge
+  severity: [CRITICAL, HIGH]
+
+soft_gate:
+  description: Report only, never fail the pipeline
+  severity: [MEDIUM, LOW]
+
+exceptions:
+  - id: CVE-2020-28500
+    statement: ReDoS in lodash trim functions. No untrusted input of unbounded size reaches them here.
+    expired_at: 2027-01-21

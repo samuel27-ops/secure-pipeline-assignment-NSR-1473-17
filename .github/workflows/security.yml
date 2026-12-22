@@ -30,18 +30,49 @@ jobs:
         with:
           config: p/security-audit
 
-  trivy:
-    name: SCA (Trivy)
+  trivy-hard-gate:
+    name: SCA Hard Gate (Trivy)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Load security policy
+        id: policy
+        run: |
+          echo "severity=$(yq -r '.hard_gate.severity | join(",")' security-policy.yaml)" >> "$GITHUB_OUTPUT"
+          yq '{"vulnerabilities": .exceptions}' security-policy.yaml > .trivyignore.yaml
       - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: fs
           scan-ref: .
           scanners: vuln
-          severity: CRITICAL,HIGH
+          severity: ${{ steps.policy.outputs.severity }}
+          trivyignores: .trivyignore.yaml
           exit-code: '1'
+
+  trivy-soft-gate:
+    name: SCA Soft Gate (Trivy)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Load security policy
+        id: policy
+        run: |
+          echo "severity=$(yq -r '.soft_gate.severity | join(",")' security-policy.yaml)" >> "$GITHUB_OUTPUT"
+          yq '{"vulnerabilities": .exceptions}' security-policy.yaml > .trivyignore.yaml
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          severity: ${{ steps.policy.outputs.severity }}
+          trivyignores: .trivyignore.yaml
+          exit-code: '0'
+          format: table
+          output: trivy-soft-report.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: trivy-soft-report
+          path: trivy-soft-report.txt
 
   checkov:
     name: IaC Scan (Checkov)
@@ -52,3 +83,26 @@ jobs:
         with:
           directory: terraform/
           framework: terraform
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    needs: [gitleaks, semgrep, trivy-hard-gate, checkov]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run build
+
+  dast-scan:
+    name: DAST (OWASP ZAP)
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - uses: zaproxy/action-baseline@de8ad967d3548d44ef623df22cf95c3b0baf8b25 # v0.15.0
+        with:
+          target: https://example.com
+          fail_action: false
+          allow_issue_writing: false
